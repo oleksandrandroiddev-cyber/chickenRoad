@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1015803849181",
+    "project_id": "comcluckchickrom",
+    "storage_bucket": "comcluckchickrom.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1015803849181:android:5314b75f7e0189a8506e34",
+        "android_client_info": {
+          "package_name": "com.cluckchick.rom"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDTezcaeY0SGpN7jmJ6jAHT99OJmO7T3w8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

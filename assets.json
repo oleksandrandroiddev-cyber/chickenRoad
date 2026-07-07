@@ -1,0 +1,11 @@
+{
+  "assets": [
+    {"name":"icon_1024","type":"icon","prompt":"App icon, one single glossy 3D neon cartoon chicken, chicken-yellow body #FFD23F, magenta and cyan rim glow, centered, dark radial gradient background #12121F to #0A0A0F, crisp, no text, no scene, no road, no cars"},
+    {"name":"bg_loader","type":"bg","prompt":"Vertical 9:16 mobile game loader background, dark neon night highway vanishing into distance, deep navy #0A0A0F, magenta and cyan glow streaks, cinematic, moody, no text, no UI elements"},
+    {"name":"bg_menu","type":"bg","prompt":"Vertical 9:16 mobile game menu background, retro neon night road with glowing cars, vibrant magenta #FF006E and cyan #00F5FF, 80s arcade vibe, 3D render, atmospheric, no text, no UI elements"},
+    {"name":"bg_game","type":"bg","prompt":"Vertical 9:16 mobile game background, soft blurred dark neon three-lane road top-down perspective, low contrast for UI overlay, deep navy tones with faint magenta cyan glow, no text, no UI elements"},
+    {"name":"sprite_chicken","type":"sprite","prompt":"One single cute cartoon neon chicken, glossy 3D render, chicken-yellow body with magenta cyan rim light, centered icon, isolated on plain white background, no other objects"},
+    {"name":"sprite_car","type":"sprite","prompt":"One single cute cartoon neon retro car seen from top view, glossy 3D render, glowing headlights, centered icon, isolated on plain white background, no other objects"},
+    {"name":"button_cta","type":"button","prompt":"Horizontal mobile game CTA button background, magenta to cyan neon gradient, glossy, rounded corners, subtle glow, no text"}
+  ]
+}
