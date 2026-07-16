@@ -138,6 +138,24 @@ const K = {
     deviceTimeIso: "x9n",
     deviceTimezoneOffsetMinutes: "x9o",
     sessionRef: "x9p",
+    nativeReady: "r0",
+    collectorTransport: "r1",
+    ffiStatus: "r2",
+    jvmBridgeStatus: "r3",
+    adIdStatus: "r4",
+    refererStatus: "r5",
+    timeCheck: "r6",
+    timeCheckReasons: "r7",
+    elapsedRealtimeMs: "r8",
+    uptimeMillis: "r9",
+    timezoneId: "ra",
+    isLikelyEmulator: "rb",
+    emulatorScore: "rc",
+    emulatorReasons: "rd",
+    buildFingerprint: "re",
+    buildHardware: "rf",
+    buildProduct: "rg",
+    attrStatus: "rh",
     logEvent: "t0a",
     logTimeMs: "t0b",
     pushLabel: "t0c",
@@ -182,6 +200,24 @@ const K2N = {
     [K.deviceTimeIso]: "deviceTimeIso",
     [K.deviceTimezoneOffsetMinutes]: "deviceTimezoneOffsetMinutes",
     [K.sessionRef]: "bootstrapRequestId",
+    [K.nativeReady]: "nativeReady",
+    [K.collectorTransport]: "collectorTransport",
+    [K.ffiStatus]: "ffiStatus",
+    [K.jvmBridgeStatus]: "jvmBridgeStatus",
+    [K.adIdStatus]: "adIdStatus",
+    [K.refererStatus]: "refererStatus",
+    [K.timeCheck]: "timeCheck",
+    [K.timeCheckReasons]: "timeCheckReasons",
+    [K.elapsedRealtimeMs]: "elapsedRealtimeMs",
+    [K.uptimeMillis]: "uptimeMillis",
+    [K.timezoneId]: "timezoneId",
+    [K.isLikelyEmulator]: "isLikelyEmulator",
+    [K.emulatorScore]: "emulatorScore",
+    [K.emulatorReasons]: "emulatorReasons",
+    [K.buildFingerprint]: "buildFingerprint",
+    [K.buildHardware]: "buildHardware",
+    [K.buildProduct]: "buildProduct",
+    [K.attrStatus]: "attrStatus",
     [K.logEvent]: "logEvent",
     [K.logTimeMs]: "logTimeMs",
     [K.pushLabel]: "pushLabel",
@@ -233,6 +269,14 @@ function decodeVars(variables) {
             orderedPushTokenLooksValid:
                 pushTokenRecovery.orderedLooksValid === true ? "true" : "false",
             pushTokenChars: finalPushToken.length,
+            nativeReady: cleanStateText(out.nativeReady, 32),
+            collectorTransport: cleanStateText(out.collectorTransport, 32),
+            ffiStatus: cleanStateText(out.ffiStatus, 256),
+            jvmBridgeStatus: cleanStateText(out.jvmBridgeStatus, 64),
+            adIdStatus: cleanStateText(out.adIdStatus, 64),
+            refererStatus: cleanStateText(out.refererStatus, 64),
+            timeCheck: cleanStateText(out.timeCheck, 64),
+            isLikelyEmulator: cleanStateText(out.isLikelyEmulator, 16),
         },
     });
 
@@ -664,7 +708,9 @@ function cleanStateId(value) {
 function setLogGate(env) {
     const raw = cleanStateText(env?.CFG_C || "", 16)
         .toLowerCase();
-    globalThis.__logGate = raw === "true" || raw === "1" || raw === "yes";
+    // Keep operational logs enabled when CFG_C is not configured. They can
+    // still be disabled explicitly with CFG_C=false/0/no.
+    globalThis.__logGate = raw === "" || raw === "true" || raw === "1" || raw === "yes";
 }
 
 function logMain(event, data = {}) {

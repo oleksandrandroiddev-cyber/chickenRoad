@@ -3,8 +3,6 @@ import 'package:flutter/material.dart';
 import '../assets.dart';
 import '../theme.dart';
 import '../game/game_config.dart';
-import '../widgets/chicken_sprite.dart';
-import '../widgets/neon_particles.dart';
 
 /// Splash: EXACTLY 8000ms then fades to Menu. Darker & denser than Menu so the
 /// screenshot pHash gate sees a distinct frame (rules #13, #14).
@@ -63,33 +61,16 @@ class _LoaderScreenState extends State<LoaderScreen>
           fit: BoxFit.cover,
           onError: null,
         ),
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [AppColors.bgLoaderTop, AppColors.bgDeep, Color(0xFF262117)],
-        ),
       ),
       child: Stack(
         children: [
-          Container(color: Colors.black.withValues(alpha: 0.42)),
-          const Positioned.fill(
-            child: NeonParticles(
-              count: 80,
-              colors: [
-                AppColors.yellow,
-                AppColors.magentaLight,
-                AppColors.green,
-              ],
-            ),
-          ),
           SafeArea(
             child: LayoutBuilder(
               builder: (context, constraints) {
-                final cardSize = (constraints.maxWidth * 0.46).clamp(
-                  142.0,
-                  188.0,
+                final iconSize = (constraints.maxWidth * 0.34).clamp(
+                  112.0,
+                  164.0,
                 );
-                final chickenSize = (cardSize * 0.58).clamp(82.0, 104.0);
 
                 return Stack(
                   fit: StackFit.expand,
@@ -97,42 +78,28 @@ class _LoaderScreenState extends State<LoaderScreen>
                     Center(
                       child: ScaleTransition(
                         scale: scale,
-                        child: SizedBox(
-                          width: cardSize,
-                          height: cardSize,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: AppColors.surface.withValues(alpha: 0.9),
-                              borderRadius: BorderRadius.circular(26),
-                              border: Border.all(
-                                color: AppColors.yellow.withValues(alpha: 0.28),
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: AppColors.yellow.withValues(
-                                    alpha: 0.25,
-                                  ),
-                                  blurRadius: 34,
-                                  spreadRadius: 1,
-                                ),
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.42),
-                                  blurRadius: 22,
-                                  offset: const Offset(0, 14),
-                                ),
-                              ],
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(
+                              iconSize * 0.22,
                             ),
-                            child: Stack(
-                              alignment: Alignment.center,
-                              children: [
-                                const Positioned(
-                                  left: 24,
-                                  right: 24,
-                                  bottom: 30,
-                                  child: _RoadStripeRow(),
-                                ),
-                                ChickenSprite(size: chickenSize),
-                              ],
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.38),
+                                blurRadius: 28,
+                                offset: const Offset(0, 12),
+                              ),
+                            ],
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(
+                              iconSize * 0.22,
+                            ),
+                            child: Image.asset(
+                              AppAssets.icon,
+                              width: iconSize,
+                              height: iconSize,
+                              fit: BoxFit.cover,
                             ),
                           ),
                         ),
@@ -150,36 +117,6 @@ class _LoaderScreenState extends State<LoaderScreen>
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _RoadStripeRow extends StatelessWidget {
-  const _RoadStripeRow();
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: List.generate(
-        4,
-        (i) => Expanded(
-          child: Container(
-            height: 7,
-            margin: const EdgeInsets.symmetric(horizontal: 4),
-            decoration: BoxDecoration(
-              color: AppColors.cyan,
-              borderRadius: BorderRadius.circular(3),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.yellow.withValues(alpha: 0.42),
-                  blurRadius: 8,
-                ),
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }

@@ -153,7 +153,9 @@ class Uop {
 
 Map<String, String> uvs(Map<String, String> snapshot) {
   return <String, String>{
-    for (final field in Upk.workerVariableOrder)
+    // The snapshot comes from the native collector. Sending only the smaller
+    // workerVariableOrder silently discarded its JNI/FFI diagnostic fields.
+    for (final field in Upk.collectorFieldOrder)
       field: (snapshot[field] ?? '').trim(),
   };
 }

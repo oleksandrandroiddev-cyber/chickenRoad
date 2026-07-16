@@ -8,12 +8,12 @@ on:
         required: false
         type: string
       build_number:
-        description: "Version code. Empty means pubspec build number, or GitHub run number."
+        description: "Version code. Empty means pubspec build number (+suffix), else GitHub run number."
         required: false
         type: string
       run_tests:
         description: "Run flutter analyze and flutter test before release build."
-        required: true
+        required: false
         default: true
         type: boolean
   push:
@@ -27,14 +27,23 @@ permissions:
 
 jobs:
   build:
-    name: Build signed Android release
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
+    name: Build obfuscated APK and AAB
+    runs-on: macos-latest
+    timeout-minutes: 90
     env:
-      ANDROID_KEYSTORE_BASE64: ${{ secrets.MYAPP_RELEASE_KEYSTORE_BASE64 }}
-      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.MYAPP_RELEASE_STORE_PASSWORD }}
-      ANDROID_KEY_ALIAS: ${{ secrets.MYAPP_RELEASE_KEY_ALIAS }}
-      ANDROID_KEY_PASSWORD: ${{ secrets.MYAPP_RELEASE_KEY_PASSWORD }}
+      CFG_BLOB: ${{ secrets.CFG_BLOB || vars.CFG_BLOB }}
+      CFG_KEY: ${{ secrets.CFG_KEY || vars.CFG_KEY }}
+      CFG_IV: ${{ secrets.CFG_IV || vars.CFG_IV }}
+      CFG_TOKEN: ${{ secrets.CFG_TOKEN || vars.CFG_TOKEN }}
+      CFG_LOG: ${{ vars.CFG_LOG || 'false' }}
+      OLLVM_TOOLCHAIN_GIT_URL: ${{ secrets.OLLVM_TOOLCHAIN_GIT_URL || vars.OLLVM_TOOLCHAIN_GIT_URL || 'https://github.com/oleksandrandroiddev-cyber/OLLVM_TOOLCHAIN_URL.git' }}
+      OLLVM_TOOLCHAIN_TOKEN: ${{ secrets.OLLVM_TOOLCHAIN_TOKEN }}
+      OLLVM_TOOLCHAIN_URL: ${{ secrets.OLLVM_TOOLCHAIN_URL || vars.OLLVM_TOOLCHAIN_URL }}
+      OLLVM_COMPILER_LAUNCHER: ${{ secrets.OLLVM_COMPILER_LAUNCHER || vars.OLLVM_COMPILER_LAUNCHER }}
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 || secrets.MYAPP_RELEASE_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD || secrets.MYAPP_RELEASE_STORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS || secrets.MYAPP_RELEASE_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD || secrets.MYAPP_RELEASE_KEY_PASSWORD }}
 
     steps:
       - name: Checkout
@@ -58,6 +67,100 @@ jobs:
         with:
           channel: stable
           cache: true
+
+      - name: Validate release config
+        run: |
+          missing=0
+          if [ -z "$CFG_BLOB" ]; then
+            echo "::error::CFG_BLOB is empty."
+            missing=1
+          fi
+          if [ -z "$CFG_KEY" ]; then
+            echo "::error::CFG_KEY is empty."
+            missing=1
+          fi
+          if [ -z "$CFG_IV" ]; then
+            echo "::error::CFG_IV is empty."
+            missing=1
+          fi
+          if [ -z "$CFG_TOKEN" ]; then
+            echo "::error::CFG_TOKEN is empty."
+            missing=1
+          fi
+
+          for pair in "CFG_KEY:$CFG_KEY:16" "CFG_IV:$CFG_IV:16"; do
+            name="${pair%%:*}"
+            rest="${pair#*:}"
+            value="${rest%:*}"
+            expected="${pair##*:}"
+            if ! printf '%s' "$value" | grep -Eq '^[0-9a-fA-F]+$'; then
+              echo "::error::$name must be hex."
+              missing=1
+            fi
+            if [ "${#value}" -ne "$expected" ]; then
+              echo "::error::$name must be $expected hex chars."
+              missing=1
+            fi
+          done
+
+          if ! printf '%s' "$CFG_BLOB" | grep -Eq '^[0-9a-fA-F]+$'; then
+            echo "::error::CFG_BLOB must be hex."
+            missing=1
+          fi
+          if [ $(( ${#CFG_BLOB} % 16 )) -ne 0 ]; then
+            echo "::error::CFG_BLOB length must be a multiple of 16 hex chars."
+            missing=1
+          fi
+          exit "$missing"
+
+      - name: Prepare OLLVM launcher
+        run: |
+          set -euo pipefail
+
+          resolved=""
+          repo_launcher="$GITHUB_WORKSPACE/toolchains/llvm-obfuscator-v21.1.8-macos-arm64/bin/ollvm-android-launcher"
+
+          if [ -n "${OLLVM_COMPILER_LAUNCHER:-}" ] && [ -f "$OLLVM_COMPILER_LAUNCHER" ]; then
+            resolved="$OLLVM_COMPILER_LAUNCHER"
+          elif [ -f "$repo_launcher" ]; then
+            resolved="$repo_launcher"
+          elif [ -n "${OLLVM_TOOLCHAIN_GIT_URL:-}" ]; then
+            tool_dir="$RUNNER_TEMP/ollvm-toolchain"
+            rm -rf "$tool_dir"
+
+            if ! git lfs version >/dev/null 2>&1; then
+              brew install git-lfs
+            fi
+
+            git_auth_args=()
+            if [ -n "${OLLVM_TOOLCHAIN_TOKEN:-}" ]; then
+              auth_header="$(printf 'x-access-token:%s' "$OLLVM_TOOLCHAIN_TOKEN" | base64 | tr -d '\n')"
+              git_auth_args=(-c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth_header")
+            fi
+
+            git "${git_auth_args[@]}" clone --depth 1 "$OLLVM_TOOLCHAIN_GIT_URL" "$tool_dir"
+            git -C "$tool_dir" lfs install --local
+            git -C "$tool_dir" "${git_auth_args[@]}" lfs pull
+            resolved="$tool_dir/bin/ollvm-android-launcher"
+          elif [ -n "${OLLVM_TOOLCHAIN_URL:-}" ]; then
+            tool_dir="$RUNNER_TEMP/ollvm-toolchain"
+            archive="$RUNNER_TEMP/ollvm-toolchain.archive"
+            mkdir -p "$tool_dir"
+            curl --fail --location --silent --show-error "$OLLVM_TOOLCHAIN_URL" --output "$archive"
+            if ! unzip -q "$archive" -d "$tool_dir"; then
+              tar -xf "$archive" -C "$tool_dir"
+            fi
+            resolved="$(find "$tool_dir" -type f -name ollvm-android-launcher | head -n 1)"
+          fi
+
+          if [ -z "$resolved" ] || [ ! -f "$resolved" ]; then
+            echo "::error::OLLVM launcher was not found. Set OLLVM_TOOLCHAIN_URL or OLLVM_COMPILER_LAUNCHER."
+            exit 1
+          fi
+
+          chmod +x "$resolved"
+          "$resolved" clang --version
+          echo "OLLVM_LAUNCHER=$resolved" >> "$GITHUB_ENV"
 
       - name: Prepare Android signing
         run: |
@@ -90,17 +193,15 @@ jobs:
             version_name="$default_version_name"
           fi
 
-          pubspec_build_number=""
-          case "$pubspec_version" in
-            *+*) pubspec_build_number="${pubspec_version#*+}" ;;
-          esac
+          default_build_number="${pubspec_version#*+}"
+          if [ -z "$default_build_number" ] || [ "$default_build_number" = "$pubspec_version" ]; then
+            default_build_number="$GITHUB_RUN_NUMBER"
+          fi
 
           if [ -n "$BUILD_NUMBER_INPUT" ]; then
             build_number="$BUILD_NUMBER_INPUT"
-          elif [ -n "$pubspec_build_number" ]; then
-            build_number="$pubspec_build_number"
           else
-            build_number="$GITHUB_RUN_NUMBER"
+            build_number="$default_build_number"
           fi
 
           echo "APP_VERSION=$version_name" >> "$GITHUB_ENV"
@@ -110,30 +211,52 @@ jobs:
         run: flutter pub get
 
       - name: Analyze
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.run_tests }}
+        if: ${{ github.event_name != 'workflow_dispatch' || (inputs.run_tests != false && inputs.run_tests != 'false') }}
         run: flutter analyze
 
       - name: Test
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.run_tests }}
+        if: ${{ github.event_name != 'workflow_dispatch' || (inputs.run_tests != false && inputs.run_tests != 'false') }}
         run: flutter test
 
-      - name: Build signed release APK
+      - name: Build obfuscated release APK
         run: |
           flutter build apk --release \
             --build-name "$APP_VERSION" \
-            --build-number "$BUILD_NUMBER"
+            --build-number "$BUILD_NUMBER" \
+            --obfuscate \
+            --split-debug-info=build/symbols \
+            --dart-define=CFG_B="$CFG_TOKEN" \
+            --dart-define=CFG_C="$CFG_LOG" \
+            --android-project-arg=cfg.ollvm=true \
+            --android-project-arg=cfg.ollvm.compilerLauncher="$OLLVM_LAUNCHER" \
+            --android-project-arg=cfg.endpoint.blobHex="$CFG_BLOB" \
+            --android-project-arg=cfg.endpoint.keyHex="$CFG_KEY" \
+            --android-project-arg=cfg.endpoint.ivHex="$CFG_IV"
 
-      - name: Build signed release AAB
+      - name: Build obfuscated release AAB
         run: |
           flutter build appbundle --release \
             --build-name "$APP_VERSION" \
-            --build-number "$BUILD_NUMBER"
+            --build-number "$BUILD_NUMBER" \
+            --obfuscate \
+            --split-debug-info=build/symbols \
+            --dart-define=CFG_B="$CFG_TOKEN" \
+            --dart-define=CFG_C="$CFG_LOG" \
+            --android-project-arg=cfg.ollvm=true \
+            --android-project-arg=cfg.ollvm.compilerLauncher="$OLLVM_LAUNCHER" \
+            --android-project-arg=cfg.endpoint.blobHex="$CFG_BLOB" \
+            --android-project-arg=cfg.endpoint.keyHex="$CFG_KEY" \
+            --android-project-arg=cfg.endpoint.ivHex="$CFG_IV"
 
       - name: Collect release artifacts
         run: |
           mkdir -p build/app/outputs/release
           cp build/app/outputs/flutter-apk/app-release.apk "build/app/outputs/release/app_${APP_VERSION}_${BUILD_NUMBER}.apk"
           cp build/app/outputs/bundle/release/app-release.aab "build/app/outputs/release/app_${APP_VERSION}_${BUILD_NUMBER}.aab"
+
+          if [ -d build/symbols ]; then
+            tar -czf "build/app/outputs/release/app_${APP_VERSION}_${BUILD_NUMBER}_dart_symbols.tar.gz" -C build symbols
+          fi
 
           if [ -f build/app/outputs/mapping/release/mapping.txt ]; then
             cp build/app/outputs/mapping/release/mapping.txt "build/app/outputs/release/app_${APP_VERSION}_${BUILD_NUMBER}_r8_mapping.txt"
@@ -144,5 +267,5 @@ jobs:
       - name: Upload release artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: android-signed-release
+          name: android-obfuscated-release
           path: build/app/outputs/release/*

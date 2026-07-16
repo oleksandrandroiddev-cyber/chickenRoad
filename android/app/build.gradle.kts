@@ -71,11 +71,9 @@ android {
         jvmTarget = JavaVersion.VERSION_17.toString()
     }
 
-    val defaultBuildNumber = 1
-    val defaultVersionName = "1.0"
-    val buildNumber = System.getenv("BUILD_NUMBER")?.toIntOrNull() ?: defaultBuildNumber
+    val buildNumber = System.getenv("BUILD_NUMBER")?.toIntOrNull() ?: flutter.versionCode
     val versionNameValue = System.getenv("APP_VERSION")?.takeIf { it.isNotBlank() }
-        ?: defaultVersionName
+        ?: flutter.versionName
 
     defaultConfig {
         applicationId = "com.cluckchick.rom"
